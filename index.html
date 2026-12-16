@@ -1,4 +1,4 @@
-<title>우리 반 게임 갤러리</title>
+<title>분당고 PYGAME DUMP</title>
 <meta name="claude:search" content="학생들이 파이게임(pygame)으로 만든 게임 4개를 모아 둔 갤러리. 카드를 누르면 브라우저 안에서 바로 게임이 실행된다. 방탈출, 비치발리볼, 뱀파이어 서바이벌 같은 아케이드 게임 모음.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
@@ -30,6 +30,9 @@ h1{font:400 clamp(30px,6vw,48px)/1.1 var(--display);margin:0 0 8px;letter-spacin
 .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
 .body h2{font:400 21px var(--display);margin:0}
 .body p{margin:0;color:var(--mute);font-size:14px;flex:1}
+.vote{appearance:none;border:1px solid var(--line);background:transparent;color:var(--fg);font:700 14px var(--body);padding:10px 12px;border-radius:10px;cursor:pointer;margin-top:8px;white-space:nowrap;display:none}
+.hasvote .vote{display:inline-block}.vote.on{background:#ff5d7a;border-color:#ff5d7a;color:#fff}.vote:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.acts{display:flex;gap:8px}.acts .btn{flex:1}
 .btn{appearance:none;border:0;background:var(--accent);color:var(--ink);font:700 15px var(--body);padding:10px 16px;border-radius:10px;cursor:pointer;margin-top:8px}
 .btn:hover{filter:brightness(1.08)}.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line);margin:0}
@@ -50,14 +53,14 @@ body.playing #player{display:block}body.playing .wrap{max-width:none}body.playin
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <div class="wrap">
  <section id="gallery">
-  <h1>우리 반 게임 갤러리</h1>
+  <h1>분당고 PYGAME DUMP</h1>
   <p class="lead">친구들이 파이썬 파이게임으로 만든 게임이에요. 카드를 누르면 이 화면에서 바로 실행됩니다. 처음 한 번은 실행 환경을 내려받느라 20~40초 걸릴 수 있어요.</p>
   <div class="tabs" id="tabs"></div>
   <div class="grid" id="grid"></div>
   <p class="foot">게임을 마치고 다른 게임을 고르려면 “갤러리로” 버튼을 누르세요.</p>
  </section>
  <section id="player">
-  <div class="bar"><button class="btn ghost" id="back">← 갤러리로</button><button class="btn ghost" id="fs" type="button">전체화면</button><h2 id="ptitle"></h2></div>
+  <div class="bar"><button class="btn ghost" id="back">← 갤러리로</button><button class="btn ghost" id="fs" type="button">전체화면</button><button class="vote" id="vbtn" type="button"></button><h2 id="ptitle"></h2></div>
   <div class="stage"><canvas id="canvas" tabindex="0"></canvas><div id="status"><span class="dots">불러오는 중</span></div></div>
   <p class="hint" id="hint">게임 화면을 한 번 클릭한 뒤 키보드로 조작하세요.</p>
   <pre id="log"></pre>
@@ -45548,6 +45551,14 @@ var GAMES=[
  {id:"echo",ban:"2반",title:"ECHOBOUND",desc:"방을 지나며 몬스터와 보스를 쓰러뜨리고 무기를 얻는 던전 액션.",hue:20,sub:"DUNGEON ACTION",hint:"방향키/WASD 이동. 화면 안내를 따라 주세요."}
 ];
 var $=function(i){return document.getElementById(i)};
+var VOTE_URL="https://script.google.com/macros/s/AKfycbz4iGZjJgU0gfbBObHkmnnh4c-dGjTTJZbPQiFfwkkSGRoSPAaD6sb3IiatEnRwnvDB/exec";
+var VC={},MINE={};try{MINE=JSON.parse(localStorage.getItem("pgd_votes")||"{}")}catch(e){}
+function vrefresh(){Array.prototype.forEach.call(document.querySelectorAll(".vote"),function(b){var id=b.dataset.vid;if(!id)return;var on=!!MINE[id];b.className="vote"+(on?" on":"");b.textContent=(on?"♥ ":"♡ ")+(VC[id]||0);b.title=on?"투표 취소":"이 게임에 투표"})}
+function vsave(){try{localStorage.setItem("pgd_votes",JSON.stringify(MINE))}catch(e){}}
+function vcall(q){return fetch(VOTE_URL+"?"+q,{redirect:"follow"}).then(function(r){return r.json()}).then(function(j){if(j&&j.counts){VC=j.counts;vrefresh()}}).catch(function(){})}
+function vtoggle(id){var on=!MINE[id];if(on)MINE[id]=1;else delete MINE[id];VC[id]=Math.max(0,(VC[id]||0)+(on?1:-1));vsave();vrefresh();vcall("action=vote&id="+encodeURIComponent(id)+"&d="+(on?1:-1))}
+if(VOTE_URL&&VOTE_URL.indexOf("http")===0){document.body.classList.add("hasvote");vrefresh();vcall("action=list");
+ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".vote");if(b&&b.dataset.vid)vtoggle(b.dataset.vid)})}
 var grid=$("grid"),curBan="전체";
 var bans=["전체"];GAMES.forEach(function(g){if(bans.indexOf(g.ban)<0)bans.push(g.ban)});
 var tabs=$("tabs");bans.forEach(function(b){var x=document.createElement("button");x.type="button";x.className="tab"+(b===curBan?" on":"");x.textContent=b;
@@ -45556,18 +45567,18 @@ GAMES.forEach(function(g){
  var c=document.createElement("article");c.className="card";
  var extra=g.id==="starr"?'<img class="l" alt="" src="'+IMG.l+'"><img class="r" alt="" src="'+IMG.r+'">':"";
  c.dataset.ban=g.ban;var tstyle=g.hue!=null?' style="background:linear-gradient(135deg,hsl('+g.hue+',60%,34%),hsl('+((g.hue+40)%360)+',55%,16%));color:#fff"':(g.pic?' style="background:#000 url('+g.pic+') center/cover;color:#fff"':'');
- c.innerHTML='<div class="thumb '+(g.cls||'')+'"'+tstyle+' aria-hidden="true">'+extra+'<div><b></b><small>'+g.sub+'</small></div></div><div class="body"><h2></h2><p></p><button class="btn" type="button">플레이</button></div>';
+ c.innerHTML='<div class="thumb '+(g.cls||'')+'"'+tstyle+' aria-hidden="true">'+extra+'<div><b></b><small>'+g.sub+'</small></div></div><div class="body"><h2></h2><p></p><div class="acts"><button class="btn" type="button">플레이</button><button class="vote" type="button" data-vid="'+g.id+'"></button></div></div>';
  c.querySelector("b").textContent=g.title;c.querySelector("h2").textContent=g.title;c.querySelector("p").textContent=g.desc;
  c.querySelector(".btn").onclick=function(){start(g)};grid.appendChild(c);
 });
-$("back").onclick=function(){location.reload()};
+vrefresh();$("back").onclick=function(){location.reload()};
 $("fs").onclick=function(){try{var s=document.querySelector(".stage");(s.requestFullscreen||s.webkitRequestFullscreen).call(s)}catch(e){}};
 var KEYS={ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1," ":1};
 function fail(msg,detail){var s=$("status");s.className="err";s.textContent=msg;if(detail){var l=$("log");l.style.display="block";l.textContent+=detail+"\n"}}
 function log(t){var l=$("log");l.textContent+=t+"\n";l.scrollTop=l.scrollHeight}
 async function start(g){
  document.body.classList.add("playing");window.scrollTo(0,0);
- $("ptitle").textContent=g.title;$("hint").textContent=g.hint||"게임 화면을 한 번 클릭한 뒤 키보드와 마우스로 조작하세요.";
+ $("ptitle").textContent=g.title;var vb=$("vbtn");vb.dataset.vid=g.id;vrefresh();$("hint").textContent=g.hint||"게임 화면을 한 번 클릭한 뒤 키보드와 마우스로 조작하세요.";
  window.addEventListener("keydown",function(e){if(KEYS[e.key])e.preventDefault()},{passive:false});
  var py;
  try{
