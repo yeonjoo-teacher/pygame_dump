@@ -39,7 +39,7 @@ body.playing #player{display:block}body.playing .wrap{max-width:none}body.playin
 .bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .bar h2{font:400 24px var(--display);margin:0;flex:1;min-width:0}
 .stage{overflow:auto;min-width:0;place-items:start center;background:#000;border:1px solid var(--line);border-radius:12px;display:grid;place-items:center;min-height:240px;padding:8px;position:relative}
-#cv{max-width:none!important;display:block;outline:none;background:#000}
+#canvas{max-width:none!important;display:block;outline:none;background:#000}
 #status{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--mute);background:#000;border-radius:12px}
 #status.err{color:var(--bad)}
 .dots::after{content:"";animation:d 1.2s steps(4) infinite}@keyframes d{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
@@ -58,7 +58,7 @@ body.playing #player{display:block}body.playing .wrap{max-width:none}body.playin
  </section>
  <section id="player">
   <div class="bar"><button class="btn ghost" id="back">← 갤러리로</button><button class="btn ghost" id="fs" type="button">전체화면</button><h2 id="ptitle"></h2></div>
-  <div class="stage"><canvas id="cv" tabindex="0"></canvas><div id="status"><span class="dots">불러오는 중</span></div></div>
+  <div class="stage"><canvas id="canvas" tabindex="0"></canvas><div id="status"><span class="dots">불러오는 중</span></div></div>
   <p class="hint" id="hint">게임 화면을 한 번 클릭한 뒤 키보드로 조작하세요.</p>
   <pre id="log"></pre>
  </section>
@@ -45578,7 +45578,7 @@ async function start(g){
   if(g.ext){log("게임 이미지를 불러오는 중... 잠시만 기다려 주세요.");await new Promise(function(ok,no){var sc=document.createElement("script");sc.src="assets/"+g.id+".js";sc.onload=ok;sc.onerror=function(){no(new Error("assets/"+g.id+".js 파일이 gallery.html 옆에 없습니다. 압축을 푼 폴더 그대로 열어 주세요."))};document.head.appendChild(sc)})}
  }catch(e){fail("실행 환경을 불러오지 못했어요. 인터넷 연결이나 학교 네트워크 설정을 확인하고 새로고침해 주세요.",String(e));return}
  try{
-  py.canvas.setCanvas2D($("cv"));
+  py.canvas.setCanvas2D($("canvas"));
   var fb=atob($("font-b64").textContent.trim()),fa=new Uint8Array(fb.length);
   for(var i=0;i<fb.length;i++)fa[i]=fb.charCodeAt(i);
   ["/game","/game/fonts","/game/assets","/game/assets/fonts"].forEach(function(d){try{py.FS.mkdir(d)}catch(_){}});
@@ -45588,8 +45588,8 @@ async function start(g){
   if(am0){var am=am0;Object.keys(am).forEach(function(p){var parts=p.split("/"),cur="/game";for(var k=0;k<parts.length-1;k++){cur+="/"+parts[k];try{py.FS.mkdir(cur)}catch(_){}}
    var b=atob(am[p]),u=new Uint8Array(b.length);for(var q=0;q<b.length;q++)u[q]=b.charCodeAt(q);py.FS.writeFile("/game/"+p,u)})}
   py.FS.writeFile("/game/game.py",$("src-"+g.id).textContent);
-  $("status").style.display="none";$("cv").focus();
-  await py.runPythonAsync("import ast,asyncio,os,traceback\nos.chdir('/game')\nimport js,pygame\n_F='/game/fonts/kfont.otf'\npygame.font.SysFont=lambda name=None,size=12,bold=False,italic=False,constructor=None:pygame.font.Font(_F,size)\npygame.font.match_font=lambda *a,**k:_F\nclass _DS:\n    def __init__(s,*a,**k): pass\n    def play(s,*a,**k): return None\n    def stop(s,*a,**k): pass\n    def set_volume(s,*a,**k): pass\n    def get_length(s): return 0\n_RS=pygame.mixer.Sound\ndef _S(*a,**k):\n    try: return _RS(*a,**k)\n    except Exception: return _DS()\npygame.mixer.Sound=_S\nimport hashlib,sys,types\n_il=pygame.image.load\ndef _imgload(f,namehint=''):\n    if hasattr(f,'read'):\n        d=f.read()\n        e=namehint.rsplit('.',1)[-1] if '.' in namehint else 'png'\n        p='/tmp/_i_'+hashlib.md5(d).hexdigest()+'.'+e\n        if not os.path.exists(p):\n            open(p,'wb').write(d)\n        return _il(p)\n    return _il(f)\npygame.image.load=_imgload\n_FO=pygame.font.Font\ndef _fontload(f=None,size=12):\n    if hasattr(f,'read'):\n        d=f.read()\n        p='/tmp/_f_'+hashlib.md5(d).hexdigest()+'.ttf'\n        if not os.path.exists(p):\n            open(p,'wb').write(d)\n        f=p\n    return _FO(f,size)\npygame.font.Font=_fontload\n_o=pygame.display.set_mode\ndef _sm(size=(0,0),*a,**k):\n    s=_o(size)\n    c=js.document.getElementById('cv')\n    c.width=s.get_width()\n    c.height=s.get_height()\n    c.style.width=str(s.get_width())+'px'\n    c.style.height=str(s.get_height())+'px'\n    return s\npygame.display.set_mode=_sm\nsrc=open('/game/game.py',encoding='utf-8').read()\n_m=types.ModuleType('__main__')\n_m.__file__='/game/game.py'\nsys.modules['__main__']=_m\ng=_m.__dict__\ntry:\n    r=eval(compile(src,'game.py','exec',flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT),g)\n    if asyncio.iscoroutine(r): await r\nexcept SystemExit:\n    pass\nexcept BaseException:\n    traceback.print_exc()\n");
+  $("status").style.display="none";$("canvas").focus();
+  await py.runPythonAsync("import ast,asyncio,os,traceback\nos.chdir('/game')\nimport js,pygame\n_F='/game/fonts/kfont.otf'\npygame.font.SysFont=lambda name=None,size=12,bold=False,italic=False,constructor=None:pygame.font.Font(_F,size)\npygame.font.match_font=lambda *a,**k:_F\nclass _DS:\n    def __init__(s,*a,**k): pass\n    def play(s,*a,**k): return None\n    def stop(s,*a,**k): pass\n    def set_volume(s,*a,**k): pass\n    def get_length(s): return 0\n_RS=pygame.mixer.Sound\ndef _S(*a,**k):\n    try: return _RS(*a,**k)\n    except Exception: return _DS()\npygame.mixer.Sound=_S\nimport hashlib,sys,types\n_il=pygame.image.load\ndef _imgload(f,namehint=''):\n    if hasattr(f,'read'):\n        d=f.read()\n        e=namehint.rsplit('.',1)[-1] if '.' in namehint else 'png'\n        p='/tmp/_i_'+hashlib.md5(d).hexdigest()+'.'+e\n        if not os.path.exists(p):\n            open(p,'wb').write(d)\n        return _il(p)\n    return _il(f)\npygame.image.load=_imgload\n_FO=pygame.font.Font\ndef _fontload(f=None,size=12):\n    if hasattr(f,'read'):\n        d=f.read()\n        p='/tmp/_f_'+hashlib.md5(d).hexdigest()+'.ttf'\n        if not os.path.exists(p):\n            open(p,'wb').write(d)\n        f=p\n    return _FO(f,size)\npygame.font.Font=_fontload\n_o=pygame.display.set_mode\ndef _sm(size=(0,0),*a,**k):\n    s=_o(size)\n    c=js.document.getElementById('canvas')\n    c.width=s.get_width()\n    c.height=s.get_height()\n    c.style.width=str(s.get_width())+'px'\n    c.style.height=str(s.get_height())+'px'\n    return s\npygame.display.set_mode=_sm\nsrc=open('/game/game.py',encoding='utf-8').read()\n_m=types.ModuleType('__main__')\n_m.__file__='/game/game.py'\nsys.modules['__main__']=_m\ng=_m.__dict__\ntry:\n    r=eval(compile(src,'game.py','exec',flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT),g)\n    if asyncio.iscoroutine(r): await r\nexcept SystemExit:\n    pass\nexcept BaseException:\n    traceback.print_exc()\n");
   log("게임이 끝났습니다. 갤러리로 돌아가 다른 게임을 골라 보세요.");
  }catch(e){$("status").style.display="grid";fail("게임을 실행하는 중 오류가 났어요.",String(e))}
 }
