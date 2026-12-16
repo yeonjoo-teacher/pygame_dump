@@ -1,0 +1,3 @@
+감옥 탈출용 물리 라이브러리 파일을 이 폴더에 넣으세요.
+파일 이름: pymunk-7.2.0-cp312-cp312-pyodide_2024_0_wasm32.whl
+받는 곳: https://github.com/viblo/pymunk/releases (7.2.0 Pyodide wasm wheel의 Assets)
