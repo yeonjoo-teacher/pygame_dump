@@ -1191,6 +1191,9 @@ class Game:
         if mode in ("name", "input"):
             if e.type == pygame.TEXTINPUT:
                 self.comp = ""
+                if e.text and e.text == getattr(self, '_skip', ''):
+                    self._skip = ''
+                    return
                 self.type_text(e.text)
             elif e.type == pygame.TEXTEDITING:
                 self.comp = e.text
@@ -1199,6 +1202,10 @@ class Game:
                     if not self.comp:
                         self.buf = self.buf[:-1]
                 elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                    if self.comp:
+                        self.type_text(self.comp)
+                        self._skip = self.comp
+                        self.comp = ""
                     self.submit_text()
                 elif e.key == pygame.K_ESCAPE and mode == "input":
                     pygame.key.stop_text_input()
@@ -31535,6 +31542,8 @@ class Game:
         self.full_warned = False
         self.mouse = (0, 0)
         self.wifi_input = ''
+        self.wifi_comp = ''
+        self.wifi_skip = ''
         self.chargers_total = 0
         self.chargers_available = 0
         self.charger_loans = []
@@ -32298,8 +32307,9 @@ class Game:
             wifi_box = pygame.Rect(260, 285, 440, 52)
             pygame.draw.rect(screen, WHITE, wifi_box, border_radius=8)
             pygame.draw.rect(screen, BROWN, wifi_box, 2, border_radius=8)
-            shown = self.wifi_input if self.wifi_input else '예: latte-1234'
-            text(shown, 24, DARK if self.wifi_input else GRAY, (wifi_box.centerx, wifi_box.centery), center=True)
+            _w = self.wifi_input + getattr(self, 'wifi_comp', '')
+            shown = _w if _w else '예: latte-1234'
+            text(shown, 24, DARK if _w else GRAY, (wifi_box.centerx, wifi_box.centery), center=True)
             text('Enter: 확인  /  Backspace: 지우기', 14, BROWN, (DIALOG_RECT.centerx, 355), center=True)
         elif c.req in ('charger', 'blanket'):
             text('필요한 물건을 그림에서 선택하세요', 17, DARK, (DIALOG_RECT.centerx, 235), center=True)
@@ -32397,8 +32407,13 @@ async def main():
                 game.mouse_up(e.pos)
             elif e.type == pygame.MOUSEMOTION:
                 game.mouse_move(e.pos, e.rel)
+            elif e.type == pygame.TEXTEDITING:
+                game.wifi_comp = e.text
             elif e.type == pygame.TEXTINPUT:
-                if game.scene == 'play' and game.dialog is not None:
+                game.wifi_comp = ''
+                if e.text and e.text == getattr(game, 'wifi_skip', ''):
+                    game.wifi_skip = ''
+                elif game.scene == 'play' and game.dialog is not None:
                     customer = game.slots[game.dialog['slot']]
                     if customer and customer.req == 'wifi':
                         game.wifi_input = (game.wifi_input + e.text)[:32]
@@ -32408,8 +32423,13 @@ async def main():
                         customer = game.slots[game.dialog['slot']]
                         if customer and customer.req == 'wifi':
                             if e.key == pygame.K_BACKSPACE:
-                                game.wifi_input = game.wifi_input[:-1]
+                                if not getattr(game, 'wifi_comp', ''):
+                                    game.wifi_input = game.wifi_input[:-1]
                             elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                                if getattr(game, 'wifi_comp', ''):
+                                    game.wifi_input = (game.wifi_input + game.wifi_comp)[:32]
+                                    game.wifi_skip = game.wifi_comp
+                                    game.wifi_comp = ''
                                 entered = normalize_wifi_pw(game.wifi_input)
                                 expected = normalize_wifi_pw(game.wifi_pw)
                                 result = 'ok' if entered == expected else 'wrong'
@@ -34529,13 +34549,15 @@ def draw_names(mouse):
     draw_text('기관사 이름', F_MED, CYAN, (370, 270))
     driver_rect = pygame.Rect(370, 310, 620, 58)
     rounded(driver_rect, (12, 22, 43), 12, CYAN if active_field == 'driver' else (67, 91, 130), 2)
-    shown_driver = driver_text if driver_text else '이름을 입력하세요'
-    draw_text(shown_driver + (' |' if active_field == 'driver' else ''), F_BODY, WHITE if driver_text else MUTED, (390, 328))
+    _dt = driver_text + (ime_comp if active_field == 'driver' else '')
+    shown_driver = _dt if _dt else '이름을 입력하세요'
+    draw_text(shown_driver + (' |' if active_field == 'driver' else ''), F_BODY, WHITE if _dt else MUTED, (390, 328))
     draw_text('꼬마 열차 이름', F_MED, PURPLE, (370, 405))
     train_rect = pygame.Rect(370, 445, 620, 58)
     rounded(train_rect, (12, 22, 43), 12, PURPLE if active_field == 'train' else (67, 91, 130), 2)
-    shown_train = train_text if train_text else '열차 이름을 입력하세요'
-    draw_text(shown_train + (' |' if active_field == 'train' else ''), F_BODY, WHITE if train_text else MUTED, (390, 463))
+    _tt = train_text + (ime_comp if active_field == 'train' else '')
+    shown_train = _tt if _tt else '열차 이름을 입력하세요'
+    draw_text(shown_train + (' |' if active_field == 'train' else ''), F_BODY, WHITE if _tt else MUTED, (390, 463))
     draw_mascot(680, 570, train_text or '몽실이', 1.0, True, True)
     draw_button((390, 660, 210, 52), '저장', mouse)
     draw_button((630, 660, 210, 52), '취소', mouse, True, PURPLE)
@@ -34928,10 +34950,18 @@ def leave_names(save_changes=False):
     pygame.key.stop_text_input()
     state = 'start'
 
+ime_comp = ''
+ime_skip = ''
+
 def handle_text_input(event):
-    global driver_text, train_text
+    global driver_text, train_text, ime_comp, ime_skip
+    ime_comp = ''
     if state != 'names':
         return
+    if event.text and event.text == ime_skip:
+        ime_skip = ''
+        return
+    ime_skip = ''
     current = driver_text if active_field == 'driver' else train_text
     remaining = max(0, 10 - len(current))
     current += event.text[:remaining]
@@ -34941,10 +34971,20 @@ def handle_text_input(event):
         train_text = current
 
 def handle_key(event):
-    global driver_text, train_text, active_field
+    global driver_text, train_text, active_field, ime_comp, ime_skip
     if state != 'names':
         return
+    if ime_comp and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_TAB):
+        _c = ime_comp[:max(0, 10 - len(driver_text if active_field == 'driver' else train_text))]
+        if active_field == 'driver':
+            driver_text += _c
+        else:
+            train_text += _c
+        ime_skip = ime_comp
+        ime_comp = ''
     if event.key == pygame.K_BACKSPACE:
+        if ime_comp:
+            return
         if active_field == 'driver':
             driver_text = driver_text[:-1]
         else:
@@ -35101,7 +35141,7 @@ def update():
                 finish_result()
 
 async def main():
-    global state, previous_state, bfs_auto
+    global state, previous_state, bfs_auto, ime_comp
     running = True
     if state == 'names':
         pygame.key.start_text_input()
@@ -35113,6 +35153,8 @@ async def main():
             if event.type == pygame.QUIT:
                 save_game()
                 running = False
+            elif event.type == pygame.TEXTEDITING:
+                ime_comp = event.text if state == 'names' else ''
             elif event.type == pygame.TEXTINPUT:
                 handle_text_input(event)
             elif event.type == pygame.KEYDOWN:
@@ -41522,7 +41564,7 @@ def draw_text(s, font, color, x, y, width=None, center=False, line=None):
         screen.blit(img, r)
     return y + len(lines) * lh
 
-state = "start"; name = "김수험"; study = 10; health = 100; stress = 10
+comp = ""; skip = ""; state = "start"; name = "김수험"; study = 10; health = 100; stress = 10
 era_idx = 0; timing_count = 0; choice_count = 0
 bar_w, bar_h = 560, 46; cursor_x = 10; cursor_dir = 1; moving = False; acc = 0
 normal_w, event_w = 95, 28; normal_x = 180; event_x = 410
@@ -41655,7 +41697,7 @@ def topbar():
     f = F(15, True); img = f.render(t, True, hexc("#FDE047")); screen.blit(img, (W - 14 - img.get_width(), 12))
 
 async def main():
-    global state, name, moving, cursor_x, cursor_dir, acc, flash, pending, pend_t
+    global state, name, moving, cursor_x, cursor_dir, acc, flash, pending, pend_t, comp, skip
     fT, f26, f13, f11, f12 = F(34, True), F(26, True), F(13), F(14), F(15, True)
     while True:
         dt = clock.tick(60) / 1000
@@ -41680,11 +41722,18 @@ async def main():
             if e.type == pygame.KEYDOWN:
                 if e.key == pygame.K_SPACE and state == "timing": space()
                 elif state == "start":
-                    if e.key == pygame.K_BACKSPACE: name = name[:-1]
+                    if e.key == pygame.K_RETURN and comp:
+                        name = (name + comp)[:10]; skip = comp; comp = ""
+                    if e.key == pygame.K_BACKSPACE:
+                        if not comp: name = name[:-1]
                     elif e.key == pygame.K_RETURN and name.strip(): reset(); to_timing("시험 시작! 스페이스바(Space)를 눌러 정답 칸을 맞추세요!"); 
                     elif e.unicode and e.unicode.isprintable() and len(name) < 10 and e.key != pygame.K_SPACE: name += e.unicode
                     elif e.key == pygame.K_SPACE and len(name) < 10: name += " "
-            if e.type == pygame.TEXTINPUT and state == "start" and len(name) < 10: name += e.text
+            if e.type == pygame.TEXTEDITING and state == "start": comp = e.text
+            if e.type == pygame.TEXTINPUT and state == "start":
+                comp = ""
+                if e.text and e.text == skip: skip = ""
+                elif len(name) < 10: name += e.text
             if e.type == pygame.MOUSEBUTTONDOWN and e.button == 1: clicks.append(e.pos)
         screen.fill(BG)
         if state == "start":
@@ -41702,7 +41751,7 @@ async def main():
             draw_text("수험생 성명 :", F(18, True), "#1B4332", 175, 453)
             pygame.draw.rect(screen, (255, 255, 255), (320, 446, 240, 38)); pygame.draw.rect(screen, (90, 90, 90), (320, 446, 240, 38), 2)
             cur = "|" if (pygame.time.get_ticks() // 500) % 2 == 0 else ""
-            draw_text(name + cur, F(18), "#000000", 330, 452)
+            draw_text(name + comp + cur, F(18), "#000000", 330, 452)
             r = btn((220, 510, 300, 52), "입학하기 (등교 시작)", "#2D6A4F", "#FFFFFF", F(19, True), "#1B4332")
             draw_text("이름을 바꾸려면 입력하세요. 한글이 안 들어가면 그대로 시작해도 됩니다.", F(12), "#4B5563", 370, 580, center=True)
             for c in clicks:
@@ -41948,16 +41997,29 @@ class MetroTyper:
                 elif event.key == pygame.K_RETURN:
                     self.start_countdown()
         elif self.state == 'INGAME':
-            if event.type == pygame.TEXTINPUT:
-                self.user_input += event.text
-                if self.current_mode == 'CASUAL' and self.auto_submit:
-                    self.check_auto_input()
+            if event.type == pygame.TEXTEDITING:
+                self.comp = event.text
+            elif event.type == pygame.TEXTINPUT:
+                self.comp = ''
+                if event.text and event.text == getattr(self, 'skip_text', ''):
+                    self.skip_text = ''
+                else:
+                    self.skip_text = ''
+                    self.user_input += event.text
+                    if self.current_mode == 'CASUAL' and self.auto_submit:
+                        self.check_auto_input()
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     self.state = 'TITLE'
                 elif event.key == pygame.K_BACKSPACE:
-                    self.user_input = self.user_input[:-1]
+                    if not getattr(self, 'comp', ''):
+                        self.user_input = self.user_input[:-1]
                 elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                    c = getattr(self, 'comp', '')
+                    if c:
+                        self.user_input += c
+                        self.skip_text = c
+                        self.comp = ''
                     self.check_input()
         elif self.state in ('RESULT', 'GAMEOVER'):
             if event.type == pygame.KEYDOWN:
@@ -42166,7 +42228,7 @@ class MetroTyper:
             input_box_color = RED
         box_rect = pygame.Rect(self.screen_width // 2 - 200, 440, 400, 60)
         pygame.draw.rect(self.screen, input_box_color, box_rect, 3, border_radius=8)
-        input_txt = self.font_medium.render(self.user_input, True, WHITE)
+        input_txt = self.font_medium.render(self.user_input + getattr(self, 'comp', ''), True, WHITE)
         self.screen.blit(input_txt, (box_rect.x + 20, box_rect.y + 12))
         hint_str = '역명을 입력 후 Enter를 누르세요'
         if self.current_mode == 'CASUAL' and self.auto_submit:
@@ -70851,6 +70913,8 @@ HAIR = (50, 35, 25)
 GOLD_BORDER = (215, 175, 50)
 current_scene = 0
 player_name = ''
+player_comp = ''
+player_skip = ''
 stage = 1
 max_stage = 3
 books_collected = 0
@@ -71109,9 +71173,10 @@ while running:
         input_label = font_sub.render('플레이어 이름 입력 (한글/영문 지원):', True, WHITE)
         screen.blit(input_label, (WIDTH // 2 - input_label.get_width() // 2, 85))
         pygame.draw.rect(screen, CYAN, input_box, 2)
-        display_text = player_name if player_name else '이름을 입력하세요'
-        display_color = YELLOW if player_name else GRAY
-        name_display = font_sub.render(display_text + ('_' if ticks % 1000 < 500 and player_name else ''), True, display_color)
+        _pn = player_name + player_comp
+        display_text = _pn if _pn else '이름을 입력하세요'
+        display_color = YELLOW if _pn else GRAY
+        name_display = font_sub.render(display_text + ('_' if ticks % 1000 < 500 and _pn else ''), True, display_color)
         screen.blit(name_display, (input_box.x + 15, input_box.y + 10))
         guide_cards = [('🚫 피해야 할 위험 변수', '순찰하는 사서 NPC', '부딪히면 체력 -1 차감 및 시작 지점 리스폰'), ('⭐ 모아야 할 목표 변수', '랜덤 생성 전공 서적', '목표 개수를 모두 수집해야 정문(EXIT) 개방'), ('⚡ 보너스 아이템', '랜덤 생성 에너지 음료', '5초간 이동 속도가 대폭 증가하는 부스터 효과')]
         card_y = 175
@@ -71141,16 +71206,26 @@ while running:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            elif event.type == pygame.TEXTEDITING:
+                player_comp = event.text
             elif event.type == pygame.TEXTINPUT:
-                if len(player_name) < 8:
+                player_comp = ''
+                if event.text and event.text == player_skip:
+                    player_skip = ''
+                elif len(player_name) < 8:
                     player_name += event.text
             elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_RETURN and player_comp:
+                    player_name = (player_name + player_comp)[:8]
+                    player_skip = player_comp
+                    player_comp = ''
                 if event.key == pygame.K_RETURN:
                     if len(player_name.strip()) > 0:
                         text_input_active = False
                         start_full_game()
                 elif event.key == pygame.K_BACKSPACE:
-                    player_name = player_name[:-1]
+                    if not player_comp:
+                        player_name = player_name[:-1]
     elif current_scene == 1:
         if text_input_active:
             try:
@@ -100275,7 +100350,7 @@ var grid=$("grid"),curBan="전체";
 var bans=["전체"];GAMES.forEach(function(g){if(bans.indexOf(g.ban)<0)bans.push(g.ban)});
 var tabs=$("tabs");bans.forEach(function(b){var x=document.createElement("button");x.type="button";x.className="tab"+(b===curBan?" on":"");x.textContent=b;
  x.onclick=function(){curBan=b;Array.prototype.forEach.call(tabs.children,function(c){c.className="tab"+(c===x?" on":"")});Array.prototype.forEach.call(grid.children,function(c){c.hidden=!(b==="전체"||c.dataset.ban===b)})};tabs.appendChild(x)});
-GAMES.forEach(function(g){
+GAMES.slice().sort(function(x,y){return String(x.title).localeCompare(String(y.title),"ko",{numeric:true,sensitivity:"base"})}).forEach(function(g){
  var c=document.createElement("article");c.className="card";
  var extra=g.id==="starr"?'<img class="l" alt="" src="'+IMG.l+'"><img class="r" alt="" src="'+IMG.r+'">':"";
  c.dataset.ban=g.ban;var tstyle=g.hue!=null?' style="background:linear-gradient(135deg,hsl('+g.hue+',60%,34%),hsl('+((g.hue+40)%360)+',55%,16%));color:#fff"':(g.pic?' style="background:#000 url('+g.pic+') center/cover;color:#fff"':'');
