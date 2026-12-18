@@ -25414,21 +25414,52 @@ def panel(surf, rect, fill=(17, 24, 42, 215), border=(93, 103, 138, 135), radius
     pygame.draw.rect(p, border, p.get_rect(), width=1, border_radius=radius)
     surf.blit(p, r.topleft)
 
+_TR_CACHE = {}
+_GLOW_CACHE = {}
+
 def translucent_rect(surf, color, rect, radius=0):
     r = pygame.Rect(rect)
     if r.w <= 0 or r.h <= 0:
         return
-    p = pygame.Surface((r.w, r.h), pygame.SRCALPHA)
-    pygame.draw.rect(p, color, p.get_rect(), border_radius=radius)
+    col = tuple(color)
+    if len(col) == 4 and radius == 0 and not (surf.get_flags() & pygame.SRCALPHA):
+        al = col[3]
+        if al <= 0:
+            return
+        key = ('o', r.w, r.h, col[:3])
+        p = _TR_CACHE.get(key)
+        if p is None:
+            if len(_TR_CACHE) > 300:
+                _TR_CACHE.clear()
+            p = pygame.Surface((r.w, r.h)).convert()
+            p.fill(col[:3])
+            _TR_CACHE[key] = p
+        p.set_alpha(al)
+        surf.blit(p, r.topleft)
+        return
+    key = ('a', r.w, r.h, col, radius)
+    p = _TR_CACHE.get(key)
+    if p is None:
+        if len(_TR_CACHE) > 300:
+            _TR_CACHE.clear()
+        p = pygame.Surface((r.w, r.h), pygame.SRCALPHA)
+        pygame.draw.rect(p, color, p.get_rect(), border_radius=radius)
+        _TR_CACHE[key] = p
     surf.blit(p, r.topleft)
 
 def glow(surf, x, y, color, radius, strength=85):
     radius = int(max(3, radius))
-    d = radius * 2
-    layer = pygame.Surface((d, d), pygame.SRCALPHA)
-    for frac, mul in ((1, 0.11), (0.75, 0.16), (0.53, 0.23), (0.29, 0.34)):
-        lit = tuple((int(clamp(channel * strength * mul / 255, 0, 255)) for channel in color[:3]))
-        draw_circle(layer, (*lit, 255), (radius, radius), radius * frac)
+    key = (tuple(color[:3]), radius, strength)
+    layer = _GLOW_CACHE.get(key)
+    if layer is None:
+        if len(_GLOW_CACHE) > 400:
+            _GLOW_CACHE.clear()
+        d = radius * 2
+        layer = pygame.Surface((d, d), pygame.SRCALPHA)
+        for frac, mul in ((1, 0.11), (0.75, 0.16), (0.53, 0.23), (0.29, 0.34)):
+            lit = tuple((int(clamp(channel * strength * mul / 255, 0, 255)) for channel in color[:3]))
+            draw_circle(layer, (*lit, 255), (radius, radius), radius * frac)
+        _GLOW_CACHE[key] = layer
     surf.blit(layer, (int(x) - radius, int(y) - radius), special_flags=pygame.BLEND_RGBA_ADD)
 KOREAN_FONTS = ('malgungothic', 'malgun gothic', 'applegothic', 'nanumgothic', 'nanumsquare', 'noto sans cjk kr', 'noto sans kr', 'un dotum', 'gulim')
 FONT_PATH = None
@@ -28246,7 +28277,7 @@ class Game:
         while self.running:
             await asyncio.sleep(0)
             mark('events', self)
-            dt = min(self.clock.tick(FPS) / 1000.0, 0.034)
+            dt = min(self.clock.tick(FPS) / 1000.0, 0.06)
             for event in pygame.event.get():
                 if self.global_event(event):
                     continue
